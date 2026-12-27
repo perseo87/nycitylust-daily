@@ -3,6 +3,7 @@
 
 Takes the first folder in queue/ that is not in state/posted.json. Posts only if:
 the files are the approved ones (sha256), the access key belongs to the right account, and nothing went out today (New York date).
+After the post comes its Story (story.jpg in the same folder), if there is one. A Story that fails never changes the post.
 A post is written down before it is published, so a broken run cannot publish it twice.
 Environment: IG_TOKEN (the access key, never printed), IMAGE_BASE (public address of this repository's files)."""
 import datetime as dt,hashlib,json,os,re,subprocess,sys,time,urllib.error,urllib.parse,urllib.request
@@ -41,6 +42,26 @@ def check(d):
     if not wh or len(b)>8_000_000 or not .799<=wh[0]/wh[1]<=1.91: stop(d.name+": photo format")
     if len(c)>2200 or not 1<=len(re.findall(r"#\w+",c))<=5 or not 0<len(p["alt"])<=1000: stop(d.name+": text limits")
     return p
+def ready(box):
+    for _ in range(6):
+        st=call("GET",box,fields="status_code")["status_code"]
+        if st!="IN_PROGRESS": break
+        time.sleep(WAIT)
+    if st!="FINISHED": stop("Instagram did not accept the photo: "+st)
+def story(state,user,today):
+    k=next((k for k,v in state.items() if v["status"]=="posted" and v["date"]==today),None); f=R/"queue"/str(k)/"story.jpg"
+    if not k or not f.exists(): print("No Story for today."); return
+    s=state[k].get("story")
+    if s and s["status"]=="posted": print("The Story is out already."); return
+    if s:                                                # an earlier run stopped half way
+        st=call("GET",s["container"],fields="status_code")["status_code"]
+        if st=="PUBLISHED": s["status"]="posted"; save(state,"Story "+k+" (found after a stopped run)"); return
+        if st not in ("EXPIRED","ERROR","FINISHED"): stop(k+": an earlier Story has status "+st+"; look at the account first")
+    b=f.read_bytes()
+    if hashlib.sha256(b).hexdigest()!=json.loads((f.parent/"post.json").read_text()).get("story_sha256") or size(b)!=(1080,1920) or len(b)>8_000_000: stop(k+": the Story is not the approved one")
+    box=call("POST",f"{user}/media",media_type="STORIES",image_url=f"{os.environ.get('IMAGE_BASE','https://example.invalid')}/queue/{k}/story.jpg")["id"]; ready(box)
+    state[k]["story"]=dict(status="publishing",container=box); save(state,"Publishing story "+k)
+    state[k]["story"].update(status="posted",media=call("POST",f"{user}/media_publish",creation_id=box)["id"]); save(state,"Story "+k); print("Story posted.")
 def main():
     dry="--dry-run" in sys.argv; state=json.loads(S.read_text()) if S.exists() else {}
     today=dt.datetime.now(ZoneInfo("America/New_York")).date().isoformat()
@@ -56,18 +77,16 @@ def main():
             if st=="PUBLISHED": state[k]["status"]="posted"; save(state,"Posted "+k+" (found after a stopped run)"); left=[d for d in left if d.name!=k]
             elif st in ("EXPIRED","ERROR","FINISHED"): del state[k]        # it did not go out
             else: stop(k+": an earlier try has status "+st+"; look at the account first")
-    if any(v["status"]=="posted" and v["date"]==today for v in state.values()): print("Already posted today."); return
+    if any(v["status"]=="posted" and v["date"]==today for v in state.values()):
+        print("Already posted today.")
+        if not dry: story(state,user,today)
+        return
     if not left: stop("the queue is empty")
     d=left[0]; p=check(d); url=f"{os.environ.get('IMAGE_BASE','https://example.invalid')}/queue/{d.name}/photo.jpg"
     print(f"Next: {d.name} ({len(left)} in the queue)\n{url}\n---\n{p['caption']}\n---")
     if len(left)<=7: print(f"::warning::Only {len(left)} posts are left in the queue.")
     if dry: print("DRY RUN: nothing was sent."); return
-    box=call("POST",f"{user}/media",image_url=url,caption=p["caption"],alt_text=p["alt"])["id"]
-    for _ in range(6):
-        st=call("GET",box,fields="status_code")["status_code"]
-        if st!="IN_PROGRESS": break
-        time.sleep(WAIT)
-    if st!="FINISHED": stop("Instagram did not accept the photo: "+st)
+    box=call("POST",f"{user}/media",image_url=url,caption=p["caption"],alt_text=p["alt"])["id"]; ready(box)
     state[d.name]=dict(status="publishing",date=today,container=box); save(state,"Publishing "+d.name)
-    state[d.name].update(status="posted",media=call("POST",f"{user}/media_publish",creation_id=box)["id"]); save(state,"Posted "+d.name); print("Posted.")
+    state[d.name].update(status="posted",media=call("POST",f"{user}/media_publish",creation_id=box)["id"]); save(state,"Posted "+d.name); print("Posted."); story(state,user,today)
 if __name__=="__main__": main()
