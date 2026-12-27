@@ -1,0 +1,33 @@
+name: Daily photo
+on:
+  schedule:
+    - cron: "7 12 * * *"
+      timezone: "America/New_York"
+    - cron: "37 15 * * *"        # second try; does nothing if the first one worked
+      timezone: "America/New_York"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: instagram
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Show the next post (nothing is sent)
+        if: vars.LIVE != 'yes'
+        run: python3 post.py --dry-run
+      - name: Post
+        if: vars.LIVE == 'yes'
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        run: |
+          git config user.name "daily-photo"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export IMAGE_BASE="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)"
+          python3 post.py
