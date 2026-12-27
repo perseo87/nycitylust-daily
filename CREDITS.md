@@ -1,6 +1,6 @@
 # Photo credits and licenses
 
-Photos were resized. Some borders were trimmed or cut to fit; photos under a CC BY or CC BY-SA license are shown whole, with white sides where necessary. Photos under a CC BY-SA license stay under that license here.
+Photos were resized. Some photos were cropped to fit; the caption says so for photos under a CC BY or CC BY-SA license. Photos under a CC BY-SA license stay under that license here.
 
 | Photo | By | License | Source |
 |---|---|---|---|
