@@ -25,6 +25,10 @@
   "status": "posted",
   "date": "2026-12-29",
   "container": "18122632790137445",
-  "media": "18083118059452989"
+  "media": "18083118059452989",
+  "story": {
+   "status": "publishing",
+   "container": "18122632814137445"
+  }
  }
 }
