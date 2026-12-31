@@ -44,8 +44,9 @@
   }
  },
  "0005-empire-state-worker": {
-  "status": "publishing",
+  "status": "posted",
   "date": "2026-12-31",
-  "container": "18122797964137445"
+  "container": "18122797964137445",
+  "media": "18036374444871595"
  }
 }
