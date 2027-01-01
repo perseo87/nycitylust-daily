@@ -55,8 +55,9 @@
   }
  },
  "0006-toms-restaurant": {
-  "status": "publishing",
+  "status": "posted",
   "date": "2027-01-01",
-  "container": "18122915642137445"
+  "container": "18122915642137445",
+  "media": "18140927158747817"
  }
 }
